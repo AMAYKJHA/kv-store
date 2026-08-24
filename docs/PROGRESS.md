@@ -35,10 +35,13 @@ Legend: `[-]` not started / `[~]` in progress / `[x]` complete
 ## Phase 2 — `store/`: hash table + tagged values
 
 - [x] `store/dict.c`
-- [-] `store/store.c`
-- [-] `tests/test_dict.c`
+- [x] `store/store.c`
+- [x] `tests/test_dict.c`
 
-**Status:** [~]
+**Status:** [x]
+
+Notes: hash seed stubbed to 0 (no flood protection yet); `test_store.c`
+not written (store-layer ownership untested).
 
 ---
 
