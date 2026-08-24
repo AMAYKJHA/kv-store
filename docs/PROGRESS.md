@@ -9,8 +9,8 @@ Legend: `[-]` not started / `[~]` in progress / `[x]` complete
 
 ## Phase 0 — Baseline, first commit, test wiring
 
-- [-] Initial git commit of scaffold + revised docs
-- [-] Confirm `build/` and `bin/` are ignored
+- [x] Initial git commit of scaffold + revised docs
+- [x] Confirm `build/` and `bin/` are ignored
 - [-] Add `tests/test_smoke.c`
 - [-] Makefile targets: `make integration`, `make bench`
 
@@ -34,11 +34,11 @@ Legend: `[-]` not started / `[~]` in progress / `[x]` complete
 
 ## Phase 2 — `store/`: hash table + tagged values
 
-- [-] `store/dict.c`
+- [x] `store/dict.c`
 - [-] `store/store.c`
 - [-] `tests/test_dict.c`
 
-**Status:** [-]
+**Status:** [~]
 
 ---
 

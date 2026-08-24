@@ -24,6 +24,14 @@ void *rkv_realloc(void *ptr, size_t size) {
     return new_ptr;
 }
 
+void *rkv_calloc(size_t count, size_t size) {
+    void *ptr = calloc(count, size);
+    if (ptr == NULL && count != 0 && size != 0) {
+        oom(count * size);
+    }
+    return ptr;
+}
+
 void rkv_free(void *ptr) {
     free(ptr);
 }
