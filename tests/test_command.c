@@ -210,7 +210,7 @@ static void test_command_and_quit(void) {
     RUN("COMMAND", "DOCS");
     expect(&out, "*0\r\n");
     RUN("COMMAND", "COUNT");
-    expect(&out, ":13\r\n");
+    expect(&out, ":16\r\n");
 
     const char *quit[] = {"QUIT"};
     int close = run(s, &out, 1, quit);

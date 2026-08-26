@@ -188,3 +188,20 @@ void dict_iterate(const dict *d, void (*cb)(const rkv_str *key, void *value, voi
         }
     }
 }
+
+int dict_random_pair(const dict *d, uint64_t r, const rkv_str **key, void **value) {
+    if (d->nused == 0) {
+        return 0;
+    }
+    size_t idx = r & (d->nbuckets - 1);
+    struct entry *e = d->buckets[idx];
+    if (e == NULL) {
+        return 0;
+    }
+    for (uint64_t skip = r >> 32; skip > 0 && e->next != NULL; skip--) {
+        e = e->next;
+    }
+    *key = &e->key;
+    *value = e->value;
+    return 1;
+}

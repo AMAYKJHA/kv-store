@@ -6,6 +6,7 @@
 #include "rkv/command.h"
 #include "rkv/resp.h"
 #include "rkv/store.h"
+#include "rkv/util_clock.h"
 #include "rkv/util_str.h"
 
 /* argv[0] is the command name, so the count of real arguments is argc - 1.
@@ -169,12 +170,14 @@ static int cmd_exists(store *s, const resp_request *req, rkv_buf *out) {
 
 static int incr_by(store *s, const rkv_slice *key, int64_t delta, rkv_buf *out) {
     int64_t cur = 0;
+    int64_t keep_ttl = RKV_EXPIRE_NONE;
     rkv_val *v;
     if (store_get(s, key, &v)) {
         if (rkv_str_to_i64((const char *) v->str.data, v->str.len, &cur) < 0) {
             resp_write_error(out, "ERR value is not an integer or out of range");
             return 0;
         }
+        keep_ttl = v->expire_at;
     }
 
     if ((delta > 0 && cur > INT64_MAX - delta) || (delta < 0 && cur < INT64_MIN - delta)) {
@@ -187,6 +190,9 @@ static int incr_by(store *s, const rkv_slice *key, int64_t delta, rkv_buf *out) 
     int n = rkv_i64_to_str(res, buf, sizeof buf);
     rkv_str nv = {.data = (unsigned char *) buf, .len = (size_t) n};
     store_set(s, key, &nv);
+    if (keep_ttl != RKV_EXPIRE_NONE) {
+        store_expire(s, key, keep_ttl); /* INCR keeps the key's TTL */
+    }
     resp_write_int(out, res);
     return 0;
 }
@@ -207,8 +213,10 @@ typedef struct {
 } keys_ctx;
 
 static void keys_cb(const rkv_str *key, rkv_val *val, void *ctx) {
-    (void) val;
     keys_ctx *k = ctx;
+    if (store_expired(val)) {
+        return;
+    }
     if (!glob_match(k->pat->data, k->pat->len, key->data, key->len)) {
         return;
     }
@@ -240,6 +248,34 @@ static int cmd_flushdb(store *s, const resp_request *req, rkv_buf *out) {
     return 0;
 }
 
+static int cmd_expire(store *s, const resp_request *req, rkv_buf *out) {
+    int64_t secs;
+    if (rkv_str_to_i64((const char *) req->argv[2].data, req->argv[2].len, &secs) < 0) {
+        resp_write_error(out, "ERR value is not an integer or out of range");
+        return 0;
+    }
+    if (secs <= 0) {
+        resp_write_int(out, store_del(s, &req->argv[1]));
+        return 0;
+    }
+
+    int64_t now = rkv_now_ms();
+    int64_t when = secs > (INT64_MAX - now) / 1000 ? INT64_MAX : now + secs * 1000;
+    resp_write_int(out, store_expire(s, &req->argv[1], when));
+    return 0;
+}
+
+static int cmd_ttl(store *s, const resp_request *req, rkv_buf *out) {
+    int64_t ms = store_ttl_ms(s, &req->argv[1]);
+    resp_write_int(out, ms < 0 ? ms : (ms + 500) / 1000);
+    return 0;
+}
+
+static int cmd_persist(store *s, const resp_request *req, rkv_buf *out) {
+    resp_write_int(out, store_persist(s, &req->argv[1]));
+    return 0;
+}
+
 static int cmd_quit(store *s, const resp_request *req, rkv_buf *out) {
     (void) s;
     (void) req;
@@ -248,10 +284,14 @@ static int cmd_quit(store *s, const resp_request *req, rkv_buf *out) {
 }
 
 static const cmd_spec commands[] = {
-    {"PING", cmd_ping, 0, 1},   {"ECHO", cmd_echo, 1, 1},     {"SET", cmd_set, 2, 2},
-    {"GET", cmd_get, 1, 1},     {"DEL", cmd_del, 1, -1},      {"EXISTS", cmd_exists, 1, -1},
-    {"INCR", cmd_incr, 1, 1},   {"DECR", cmd_decr, 1, 1},     {"KEYS", cmd_keys, 1, 1},
-    {"DBSIZE", cmd_dbsize, 0, 0}, {"FLUSHDB", cmd_flushdb, 0, 0}, {"QUIT", cmd_quit, 0, 0},
+    {"PING", cmd_ping, 0, 1},       {"ECHO", cmd_echo, 1, 1},
+    {"SET", cmd_set, 2, 2},         {"GET", cmd_get, 1, 1},
+    {"DEL", cmd_del, 1, -1},        {"EXISTS", cmd_exists, 1, -1},
+    {"INCR", cmd_incr, 1, 1},       {"DECR", cmd_decr, 1, 1},
+    {"KEYS", cmd_keys, 1, 1},       {"DBSIZE", cmd_dbsize, 0, 0},
+    {"FLUSHDB", cmd_flushdb, 0, 0}, {"EXPIRE", cmd_expire, 2, 2},
+    {"TTL", cmd_ttl, 1, 1},         {"PERSIST", cmd_persist, 1, 1},
+    {"QUIT", cmd_quit, 0, 0},
 };
 
 #define NUM_COMMANDS ((int) (sizeof commands / sizeof commands[0]))

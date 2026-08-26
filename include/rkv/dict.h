@@ -17,4 +17,9 @@ size_t dict_size(const dict *d);
 int dict_flush(dict *d);
 void dict_iterate(const dict *d, void (*cb)(const rkv_str *key, void *value, void *ctx), void *ctx);
 
+/* Map a random number to an entry (bucket from the low bits, chain position
+   from the high bits). Returns 0 if the chosen bucket is empty or the dict is
+   empty. Used by the store's bounded active-expiry sampler. */
+int dict_random_pair(const dict *d, uint64_t r, const rkv_str **key, void **value);
+
 #endif

@@ -104,12 +104,21 @@ TTL fields on values are ignored until Phase 6.
 
 ## Phase 6 — TTL / expiry
 
-- [-] Lazy expiry in lookups
-- [-] Bounded active-expiry cron
-- [-] Commands: `EXPIRE`, `TTL`, `PERSIST`
-- [-] `tests/test_ttl.c`
+- [x] Lazy expiry in lookups (GET/EXISTS/DEL/INCR/DECR/TTL/KEYS treat expired as absent)
+- [x] Bounded active-expiry cron (random sample, resample on >25% expired, capped rounds)
+- [x] Commands: `EXPIRE`, `TTL`, `PERSIST`
+- [x] `tests/test_ttl.c`
 
-**Status:** [-]
+**Status:** [x]
+
+Notes: expiry lives in the store. `expire_at == -1` (RKV_EXPIRE_NONE) means no
+TTL; real expiries are absolute monotonic-ms via the injectable `rkv_now_ms`.
+Lazy deletion happens inside `store_get`/`store_del`. Active sweep is
+`store_active_expire` (xorshift sampler over `dict_random_pair`), wired into the
+cron tick; work per tick is bounded so the loop never stalls. `SET` clears any
+TTL, `INCR`/`DECR` preserve it. `TTL` rounds to nearest second; `EXPIRE`
+seconds<=0 deletes and returns 1. Tests use the mock clock (no sleeps);
+verified live against redis-cli and ASan/LSan-clean.
 
 ---
 

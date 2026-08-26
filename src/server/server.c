@@ -73,7 +73,7 @@ static void run_cron_if_due(server_t *srv) {
     long long now = rkv_now_ms();
     if (now < srv->next_cron_at_ms) return;
 
-    // run periodic tasks here
+    store_active_expire(srv->db);
     srv->next_cron_at_ms = now + RKV_CRON_INTERVAL_MS;
 }
 
