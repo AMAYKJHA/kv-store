@@ -5,10 +5,10 @@
 #include <string.h>
 
 // project headers
-#include "net_server.h"
-#include "util_alloc.h"
-#include "util_log.h"
-#include "net_connection.h"
+#include "rkv/net_server.h"
+#include "rkv/util_alloc.h"
+#include "rkv/util_log.h"
+#include "rkv/net_connection.h"
 
 //============================================================================================================
 // create and initilize a new connection for this server using this clients fd
@@ -33,12 +33,13 @@ void rkv_conn_create(server_t *srv, int fd) {
 
     // register the client with epoll, watching for readability (EPOLLIN)
     if (rkv_epoll_add(srv->epoll_fd, fd, EPOLLIN, c) < 0) {
-        rkv_log_error("epoll_add failed for fd %d: %s", fd, strerror(errno));
+        
+        rkv_log(RKV_LOG_ERROR, "epoll_add failed for fd %d: %s", fd, strerror(errno));
         rkv_conn_close(srv, c);
         return;
     }
 
-    rkv_log_info("accepted connection fd=%d", fd);
+    rkv_log(RKV_LOG_INFO, "accepted connection fd=%d", fd);
 }
 
 //============================================================================================================
@@ -55,13 +56,13 @@ void rkv_conn_on_readable(server_t *srv, conn *c) {
         // data received
         if (n > 0) {
             if (c->in.len + (size_t)n > RKV_MAX_INPUT_BUF) {
-                rkv_log_error("fd=%d exceeded MAX_INPUT_BUF, closing", c->fd);
+                rkv_log(RKV_LOG_ERROR, "fd=%d exceeded MAX_INPUT_BUF, closing", c->fd);
                 rkv_conn_close(srv, c);
                 return;
             }
             if (rkv_buf_append(&c->in, tmp, (size_t)n,RKV_MAX_INPUT_BUF) < 0) 
             {
-                rkv_log_error("failed to append input for fd=%d", c->fd);
+                rkv_log(RKV_LOG_ERROR, "failed to append input for fd=%d", c->fd);
                 rkv_conn_close(srv, c);
                 return;
             }
@@ -79,17 +80,18 @@ void rkv_conn_on_readable(server_t *srv, conn *c) {
         // n < 0 : error occurred while reading
         if (errno == EAGAIN || errno == EWOULDBLOCK) break;
         if (errno == EINTR) continue;
-        rkv_log_error("read() failed on fd=%d: %s", c->fd, strerror(errno));
+        rkv_log(RKV_LOG_ERROR, "read() failed on fd=%d: %s", c->fd, strerror(errno));
         rkv_conn_close(srv, c);
         return;
     }
+
 
     // ECHO SERVER BEHAVIOR 
    
     if (c->in.len > 0) {
         if (rkv_buf_append(&c->out, c->in.data, c->in.len,RKV_MAX_OUTPUT_BUF) < 0) 
         {
-            rkv_log_error("failed to append output for fd=%d", c->fd);
+            rkv_log(RKV_LOG_ERROR, "failed to append output for fd=%d", c->fd);
             rkv_conn_close(srv, c);
             return;
         }
@@ -98,7 +100,7 @@ void rkv_conn_on_readable(server_t *srv, conn *c) {
 
     // MAX_OUTPUT_BUF : 64 MiB - maximum output buffer size
     if (c->out.len - c->out_sent > RKV_MAX_OUTPUT_BUF) {
-        rkv_log_error("fd=%d exceeded MAX_OUTPUT_BUF, closing", c->fd);
+        rkv_log(RKV_LOG_ERROR, "fd=%d exceeded MAX_OUTPUT_BUF, closing", c->fd);
         rkv_conn_close(srv, c);
         return;
     }
@@ -109,6 +111,7 @@ void rkv_conn_on_readable(server_t *srv, conn *c) {
         c->want_write = true;
         rkv_epoll_mod(srv->epoll_fd, c->fd, EPOLLIN | EPOLLOUT, c);
     }
+}
 
 //============================================================================================================
 // Write as much of c->out as the socket will currently accept
@@ -126,7 +129,7 @@ void rkv_conn_on_writable(server_t *srv, conn *c) {
         if (n < 0) {
             if (errno == EAGAIN || errno == EWOULDBLOCK) break; // try again later 
             if (errno == EINTR) continue;
-            rkv_log_error("write() failed on fd=%d: %s", c->fd, strerror(errno));
+            rkv_log(RKV_LOG_ERROR, "write() failed on fd=%d: %s", c->fd, strerror(errno));
             rkv_conn_close(srv, c);
             return;
         }
@@ -160,6 +163,6 @@ void rkv_conn_close(server_t *srv, conn *c) {
     close(c->fd);
     rkv_buf_free(&c->in);
     rkv_buf_free(&c->out);
-    rkv_log_info("closed connection fd=%d", c->fd);
+    rkv_log(RKV_LOG_INFO, "closed connection fd=%d", c->fd);
     rkv_free(c);
 }

@@ -39,3 +39,5 @@ void rkv_log(rkv_log_level level, const char *fmt, ...) {
 
     fputc('\n', stderr);
 }
+
+

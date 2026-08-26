@@ -11,4 +11,9 @@ typedef enum {
 void rkv_log_set_level(rkv_log_level level);
 void rkv_log(rkv_log_level level, const char *fmt, ...);
 
+void rkv_log_debug(const char *fmt, ...);
+void rkv_log_info(const char *fmt, ...);
+void rkv_log_warn(const char *fmt, ...);
+void rkv_log_error(const char *fmt, ...);
+
 #endif

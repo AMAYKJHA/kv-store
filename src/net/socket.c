@@ -7,8 +7,8 @@
 #include <string.h>
 #include <errno.h>
 
-#include "net_server.h"
-#include "util_log.h"
+#include "rkv/net_server.h"
+#include "rkv/util_log.h"
 
 // make a socket(fd) non-blocking
 static int set_nonblocking(int fd) {
@@ -25,7 +25,7 @@ static int set_nonblocking(int fd) {
 int rkv_listen_socket_create(const char *bind_addr, int port) {
     int fd = socket(AF_INET, SOCK_STREAM, 0);
     if (fd < 0) {
-        rkv_log_error("socket() failed: %s", strerror(errno));
+        rkv_log(RKV_LOG_ERROR, "socket() failed: %s", strerror(errno));
         return -1;
     }
 
@@ -43,14 +43,14 @@ int rkv_listen_socket_create(const char *bind_addr, int port) {
 
     // converts human-readable ip address into binary form that the socket API can use
     if (inet_pton(AF_INET, bind_addr, &addr.sin_addr) != 1) {
-        rkv_log_error("invalid bind address: %s", bind_addr);
+        rkv_log(RKV_LOG_ERROR, "invalid bind address: %s", bind_addr);
         close(fd);
         return -1;
     }
 
     //attach this socket to a particular ip address and port
     if (bind(fd, (struct sockaddr *)&addr, sizeof(addr)) < 0) {
-        rkv_log_error("bind() failed: %s", strerror(errno));
+        rkv_log(RKV_LOG_ERROR, "bind() failed: %s", strerror(errno));
         close(fd);
         return -1;
     }
@@ -58,19 +58,19 @@ int rkv_listen_socket_create(const char *bind_addr, int port) {
     // start listening for incoming connections on this socket
     // SOMAXCONN is a constant that specifies the maximum number of pending connections that can be queued up 
     if (listen(fd, SOMAXCONN) < 0) {
-        rkv_log_error("listen() failed: %s", strerror(errno));
+        rkv_log(RKV_LOG_ERROR, "listen() failed: %s", strerror(errno));
         close(fd);
         return -1;
     }
 
     // making the listening socket non-blocking 
     if (set_nonblocking(fd) < 0) {
-        rkv_log_error("set_nonblocking(listen_fd) failed: %s", strerror(errno));
+        rkv_log(RKV_LOG_ERROR, "set_nonblocking(listen_fd) failed: %s", strerror(errno));
         close(fd);
         return -1;
     }
 
-    rkv_log_info("listening on %s:%d", bind_addr, port);
+    rkv_log(RKV_LOG_INFO, "listening on %s:%d", bind_addr, port);
     return fd;
 }
 
@@ -103,6 +103,15 @@ int rkv_epoll_del(int epfd, int fd) {
     return epoll_ctl(epfd, EPOLL_CTL_DEL, fd, &ev);
 }
 
+// adds a file descriptor to the epoll instance with the specified events, using the fd itself as the associated data
+int rkv_epoll_add_fd(int epfd, int fd, uint32_t events) {
+    struct epoll_event ev;
+    memset(&ev, 0, sizeof(ev));
+    ev.events = events;
+    ev.data.fd = fd;
+    return epoll_ctl(epfd, EPOLL_CTL_ADD, fd, &ev);
+}
+
 //============================================================================================================
 // accept every client connection that is pending on the listening socket 
 // and create a new conn structure for each one
@@ -124,12 +133,12 @@ void rkv_accept_all(server_t *srv) {
                 break; 
             }
             if (errno == EINTR) continue; 
-            rkv_log_error("accept() failed: %s", strerror(errno));
+            rkv_log(RKV_LOG_ERROR, "accept() failed: %s", strerror(errno));
             break;
         }
 
         if (set_nonblocking(client_fd) < 0) {
-            rkv_log_error("set_nonblocking(client_fd) failed: %s", strerror(errno));
+            rkv_log(RKV_LOG_ERROR, "set_nonblocking(client_fd) failed: %s", strerror(errno));
             close(client_fd);
             continue;
         }
