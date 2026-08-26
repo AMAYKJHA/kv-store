@@ -124,9 +124,17 @@ verified live against redis-cli and ASan/LSan-clean.
 
 ## Phase 7 — `cli.c`: thin client
 
-- [-] `src/cli.c`
+- [x] `src/cli.c`
 
-**Status:** [-]
+**Status:** [x]
+
+Notes: interactive REPL (prompt suppressed when stdin is not a tty, so it
+pipes cleanly). Reuses the RESP writer to build request arrays; replies are
+decoded by a small buffered reader in cli.c (the resp reader only frames
+requests). Prints redis-cli-style output (+status, (error), (integer), "bulk",
+(nil), enumerated arrays). `-h host` / `-p port` flags; `quit`/`exit` exit
+locally. Verified running SET/GET/EXPIRE/TTL/KEYS/INCR against rkv-server,
+ASan-clean.
 
 ---
 
