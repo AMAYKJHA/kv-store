@@ -164,10 +164,17 @@ output passes the limit.
 
 ## Phase 9 — Load / benchmark scripts
 
-- [-] `tests/bench/` scripts
-- [-] `make bench` target
+- [x] `tests/bench/` scripts
+- [x] `make bench` target
 
-**Status:** [-]
+**Status:** [x]
+
+Notes: `tests/bench/bench.py` measures non-pipelined throughput + latency
+(avg/p50/p99), pipelined throughput, connection-churn rate, and RSS (footprint
+and stability across churn). `make bench` (re)builds the release server first
+(sanitizers skew perf) and writes a report to `docs/BENCHMARKS.md`. The Python
+client is GIL-bound, so the non-pipelined number is a floor; pipelining shows
+the server's real capacity. RSS is flat across churn (no fd/mem leak).
 
 ---
 

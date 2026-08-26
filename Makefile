@@ -29,7 +29,7 @@ LIB_OBJS  := $(LIB_SRCS:$(SRC_DIR)/%.c=$(BUILD_DIR)/%.o)
 TEST_SRCS := $(wildcard tests/*.c)
 TEST_BINS := $(TEST_SRCS:tests/%.c=$(BUILD_DIR)/tests/%)
 
-.PHONY: all server cli test integration clean format tidy
+.PHONY: all server cli test integration bench clean format tidy
 all: server cli
 
 server: $(SERVER_BIN)
@@ -57,6 +57,12 @@ test: $(TEST_BINS)
 # build so a clean run also proves the server is leak-free.
 integration: server
 	python3 tests/integration/test_integration.py
+
+# Benchmarks need the optimized build; sanitizers would skew the numbers.
+# This (re)builds bin/rkv-server in release mode.
+bench:
+	$(MAKE) MODE=release server
+	python3 tests/bench/bench.py
 
 $(BIN_DIR):
 	@mkdir -p $@
