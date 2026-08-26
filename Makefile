@@ -29,7 +29,7 @@ LIB_OBJS  := $(LIB_SRCS:$(SRC_DIR)/%.c=$(BUILD_DIR)/%.o)
 TEST_SRCS := $(wildcard tests/*.c)
 TEST_BINS := $(TEST_SRCS:tests/%.c=$(BUILD_DIR)/tests/%)
 
-.PHONY: all server cli test clean format tidy
+.PHONY: all server cli test integration clean format tidy
 all: server cli
 
 server: $(SERVER_BIN)
@@ -52,6 +52,11 @@ $(BUILD_DIR)/tests/%: tests/%.c $(LIB_OBJS)
 
 test: $(TEST_BINS)
 	@for t in $(TEST_BINS); do echo "== $$t"; $$t || exit 1; done
+
+# Integration tests drive the real server over TCP. Uses the debug (sanitized)
+# build so a clean run also proves the server is leak-free.
+integration: server
+	python3 tests/integration/test_integration.py
 
 $(BIN_DIR):
 	@mkdir -p $@

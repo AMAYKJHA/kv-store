@@ -3,8 +3,10 @@
 #include "rkv/resp.h"
 #include "rkv/util_str.h"
 
+/* The writer does not cap output itself; the connection layer enforces
+   RKV_MAX_OUTPUT_BUF and drops a client whose queued replies exceed it. */
 static int append(rkv_buf *out, const void *data, size_t len) {
-    return rkv_buf_append(out, data, len, RKV_MAX_OUTPUT_BUF);
+    return rkv_buf_append(out, data, len, SIZE_MAX);
 }
 
 static int rollback(rkv_buf *out, size_t mark) {

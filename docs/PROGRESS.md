@@ -140,10 +140,25 @@ ASan-clean.
 
 ## Phase 8 — Integration tests over real TCP
 
-- [-] Python harness in `tests/integration/`
-- [-] `make integration` target
+- [x] Python harness in `tests/integration/`
+- [x] `make integration` target
 
-**Status:** [-]
+**Status:** [x]
+
+Notes: `tests/integration/test_integration.py` spawns the real server on an
+ephemeral port (added `-h`/`-p` flags to `main.c`) and drives it over sockets:
+concurrent clients, fragmented request, pipelining, large KEYS reply drained,
+mid-request disconnects, malformed RESP -> error + close, large-but-legal 8 MiB
+value, oversized bulk header rejected without allocating, output backpressure,
+and TTL. The server runs under ASan/UBSan, so a clean SIGTERM exit also proves
+no leaks. `make integration` builds the debug server and runs the suite.
+
+Fixed a backpressure bug this surfaced: the RESP writer capped every append at
+MAX_OUTPUT_BUF, so `out` never *exceeded* it and the connection's close check
+never fired -- a flooding client that never read had replies silently dropped
+and its connection left open. The writer no longer caps; `process_input` now
+enforces MAX_OUTPUT_BUF per command and drops the client once its queued
+output passes the limit.
 
 ---
 

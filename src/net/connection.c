@@ -45,8 +45,12 @@ void rkv_conn_create(server_t *srv, int fd) {
 }
 
 /* Consume every complete frame in c->in, dispatch it, and queue replies in
-   c->out. A protocol error queues an error reply and closes after flush. */
-static void process_input(server_t *srv, conn *c) {
+   c->out. A protocol error queues an error reply and closes after flush. A
+   client that keeps pipelining while not reading its replies would grow c->out
+   without bound; once it passes MAX_OUTPUT_BUF we drop the connection outright
+   (we do not try to flush, since it is not reading). Returns 1 if the
+   connection was closed and freed (the caller must not touch c). */
+static int process_input(server_t *srv, conn *c) {
     for (;;) {
         resp_request req;
         size_t consumed = 0;
@@ -68,7 +72,13 @@ static void process_input(server_t *srv, conn *c) {
             c->close_after_write = true;
             break;
         }
+        if (c->out.len - c->out_sent > RKV_MAX_OUTPUT_BUF) {
+            rkv_log(RKV_LOG_ERROR, "fd=%d exceeded MAX_OUTPUT_BUF, closing", c->fd);
+            rkv_conn_close(srv, c);
+            return 1;
+        }
     }
+    return 0;
 }
 
 //============================================================================================================
@@ -121,17 +131,11 @@ void rkv_conn_on_readable(server_t *srv, conn *c) {
     }
 
 
-    process_input(srv, c);
-
-    // MAX_OUTPUT_BUF : 64 MiB - maximum output buffer size
-    if (c->out.len - c->out_sent > RKV_MAX_OUTPUT_BUF) {
-        rkv_log(RKV_LOG_ERROR, "fd=%d exceeded MAX_OUTPUT_BUF, closing", c->fd);
-        rkv_conn_close(srv, c);
-        return;
+    if (process_input(srv, c)) {
+        return; // connection was closed (output limit exceeded)
     }
 
-    // it says "continue watching for incoming data and tell when this socket is ready to accept outgoing data" 
-    // we only want to watch for writability if we have something to send
+    // arm EPOLLOUT only while there is something to send
     if (c->out.len > c->out_sent && !c->want_write) {
         c->want_write = true;
         rkv_epoll_mod(srv->epoll_fd, c->fd, EPOLLIN | EPOLLOUT, c);
