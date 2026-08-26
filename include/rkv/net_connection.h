@@ -1,7 +1,7 @@
 #ifndef RKV_NET_CONNECTION_H
 #define RKV_NET_CONNECTION_H
 
-#include "net_server.h"
+#include "rkv/net_server.h"
 
 void rkv_conn_create(server_t *srv, int fd);
 void rkv_conn_on_readable(server_t *srv, conn *c);

@@ -86,11 +86,19 @@ Minor: epoll tags listen/signal via `data.fd` and conns via `data.ptr` (union)
 
 ## Phase 5 — `server/command.c`: dispatch + core commands
 
-- [-] Command table + dispatch
-- [-] Handlers: `PING`, `ECHO`, `SET`, `GET`, `DEL`, `EXISTS`, `INCR`, `DECR`, `KEYS`, `DBSIZE`, `FLUSHDB`, `COMMAND`, `QUIT`
-- [-] `tests/test_command.c`
+- [x] Command table + dispatch (case-insensitive names, arity + unknown errors)
+- [x] Handlers: `PING`, `ECHO`, `SET`, `GET`, `DEL`, `EXISTS`, `INCR`, `DECR`, `KEYS`, `DBSIZE`, `FLUSHDB`, `COMMAND`, `QUIT`
+- [x] `tests/test_command.c`
 
-**Status:** [-]
+**Status:** [x]
+
+Notes: echo path in `connection.c` replaced with parse -> dispatch. Dispatch
+lives in `command.c` and runs against a `store` held on `server_t`; the loop
+consumes every complete frame per read. `KEYS` supports `*`/`?`/`[...]`/`\`
+globbing via `store_iterate` (added). `INCR`/`DECR` do strict parse and
+over/underflow checks per DESIGN. Verified against real `redis-cli 7.0.15`
+(SET/GET/DEL/INCR/KEYS/PING, pipelining, error replies) and ASan/LSan-clean.
+TTL fields on values are ignored until Phase 6.
 
 ---
 

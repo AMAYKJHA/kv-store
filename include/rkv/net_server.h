@@ -6,11 +6,12 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <stdbool.h>
-#include "util_buf.h"
+#include "rkv/util_buf.h"
+#include "rkv/store.h"
 
 // server limits and constants
+// RKV_MAX_OUTPUT_BUF lives in resp.h (shared with the RESP writer).
 #define RKV_MAX_INPUT_BUF   (34u * 1024 * 1024)   // 34 MiB (Mebibyte)
-#define RKV_MAX_OUTPUT_BUF  (64u * 1024 * 1024)   // 64 MiB 
 #define RKV_MAX_EVENTS      256                    // epoll_wait batch size
 #define RKV_CRON_INTERVAL_MS 100                   // every 100 ms server gets an opportunity to perform periodic maintenance 
 // cron is time scheduler
@@ -44,8 +45,9 @@ typedef struct {
     int epoll_fd;
     int signal_fd;
     conn *conns;               // pointer to the first connection in linked list
+    store *db;                 // keyspace shared by all connections
     bool shutdown_requested;    // true if shutdown requested else keep running
-    long long next_cron_at_ms;  //next time to run cron tasks 
+    long long next_cron_at_ms;  //next time to run cron tasks
 } server_t;
 
 // Lifecycle functions main.c will call

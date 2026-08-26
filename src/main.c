@@ -11,7 +11,7 @@ int main(void) {
         return 1;
     }
 
-    rkv_log(RKV_LOG_INFO, "rkv-server starting (echo mode, Phase 4 baseline)");
+    rkv_log(RKV_LOG_INFO, "rkv-server starting on 127.0.0.1:6379");
     rkv_server_run(&srv);       // blocks here until SIGINT/SIGTERM 
     rkv_server_shutdown(&srv);
 

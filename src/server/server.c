@@ -59,6 +59,7 @@ int rkv_server_init(server_t *srv, const char *bind_addr, int port) {
     if (rkv_epoll_add_fd(srv->epoll_fd, srv->signal_fd, EPOLLIN) < 0) return -1;
 
     srv->conns = NULL;
+    srv->db = store_create();
     srv->shutdown_requested = false;
     srv->next_cron_at_ms = rkv_now_ms() + RKV_CRON_INTERVAL_MS;
 
@@ -142,6 +143,7 @@ void rkv_server_shutdown(server_t *srv) {
         rkv_conn_close(srv, srv->conns); // unlinks itself from the list
     }
 
+    store_free(srv->db);
     close(srv->listen_fd);
     close(srv->signal_fd);
     close(srv->epoll_fd);

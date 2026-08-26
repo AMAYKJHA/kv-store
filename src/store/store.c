@@ -73,6 +73,21 @@ void store_flush(store *s) {
     dict_flush(s->d);
 }
 
+struct iter_ctx {
+    void (*cb)(const rkv_str *key, rkv_val *val, void *ctx);
+    void *ctx;
+};
+
+static void iter_trampoline(const rkv_str *key, void *value, void *ctx) {
+    struct iter_ctx *c = ctx;
+    c->cb(key, value, c->ctx);
+}
+
+void store_iterate(store *s, void (*cb)(const rkv_str *key, rkv_val *val, void *ctx), void *ctx) {
+    struct iter_ctx c = {cb, ctx};
+    dict_iterate(s->d, iter_trampoline, &c);
+}
+
 void store_free(store *s) {
     dict_iterate(s->d, free_val_cb, NULL);
     dict_free(s->d);

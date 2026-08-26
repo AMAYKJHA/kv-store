@@ -9,6 +9,8 @@
 #include "rkv/util_alloc.h"
 #include "rkv/util_log.h"
 #include "rkv/net_connection.h"
+#include "rkv/resp.h"
+#include "rkv/command.h"
 
 //============================================================================================================
 // create and initilize a new connection for this server using this clients fd
@@ -40,6 +42,33 @@ void rkv_conn_create(server_t *srv, int fd) {
     }
 
     rkv_log(RKV_LOG_INFO, "accepted connection fd=%d", fd);
+}
+
+/* Consume every complete frame in c->in, dispatch it, and queue replies in
+   c->out. A protocol error queues an error reply and closes after flush. */
+static void process_input(server_t *srv, conn *c) {
+    for (;;) {
+        resp_request req;
+        size_t consumed = 0;
+        resp_status st = resp_parse(c->in.data, c->in.len, &req, &consumed);
+
+        if (st == RESP_NEED_MORE) {
+            break;
+        }
+        if (st == RESP_PROTOCOL_ERROR) {
+            resp_write_error(&c->out, "ERR Protocol error");
+            c->close_after_write = true;
+            rkv_buf_consume(&c->in, c->in.len);
+            break;
+        }
+
+        int close = rkv_command_exec(srv->db, &req, &c->out);
+        rkv_buf_consume(&c->in, consumed);
+        if (close) {
+            c->close_after_write = true;
+            break;
+        }
+    }
 }
 
 //============================================================================================================
@@ -92,17 +121,7 @@ void rkv_conn_on_readable(server_t *srv, conn *c) {
     }
 
 
-    // ECHO SERVER BEHAVIOR 
-   
-    if (c->in.len > 0) {
-        if (rkv_buf_append(&c->out, c->in.data, c->in.len,RKV_MAX_OUTPUT_BUF) < 0) 
-        {
-            rkv_log(RKV_LOG_ERROR, "failed to append output for fd=%d", c->fd);
-            rkv_conn_close(srv, c);
-            return;
-        }
-        rkv_buf_consume(&c->in, c->in.len); // clear what we just echoed 
-    }
+    process_input(srv, c);
 
     // MAX_OUTPUT_BUF : 64 MiB - maximum output buffer size
     if (c->out.len - c->out_sent > RKV_MAX_OUTPUT_BUF) {

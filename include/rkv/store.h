@@ -26,5 +26,6 @@ int store_exists(store *s, const rkv_str *key);
 /* keyspace */
 size_t store_size(const store *s);
 void store_flush(store *s);
+void store_iterate(store *s, void (*cb)(const rkv_str *key, rkv_val *val, void *ctx), void *ctx);
 
 #endif
