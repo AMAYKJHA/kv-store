@@ -47,11 +47,19 @@ not written (store-layer ownership untested).
 
 ## Phase 3 — `resp/`: RESP2 parser + writer
 
-- [-] `resp/reader.c`
-- [-] `resp/writer.c`
-- [-] `tests/test_resp.c`
+- [x] `resp/reader.c`
+- [x] `resp/writer.c`
+- [x] `tests/test_resp.c`
 
-**Status:** [-]
+**Status:** [x]
+
+Notes: `resp_parse` fills a caller-owned `resp_request` (fixed `argv[MAX_ARGS]`)
+instead of the `rkv_slice **argv` sketched in `DESIGN.md`, which would have
+required either an allocation or file-scope state. `argv` slices are
+`rkv_slice`, a typedef of `rkv_str`, so store calls need no cast.
+`MAX_OUTPUT_BUF` is enforced inside the writer via `rkv_buf_append`; the
+connection layer still needs its own check in Phase 4. Empty (`*0`) and nil
+(`*-1`) arrays from a client are protocol errors rather than silently skipped.
 
 ---
 
