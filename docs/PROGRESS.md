@@ -65,12 +65,22 @@ connection layer still needs its own check in Phase 4. Empty (`*0`) and nil
 
 ## Phase 4 — `net/` + event loop: echo server
 
-- [-] `net/socket.c`
-- [-] `server/connection.c`
-- [-] `server/server.c`
-- [-] Echo server wired to `main.c`
+- [x] `net/socket.c` — non-blocking listener, accept-until-EAGAIN, epoll wrappers
+- [x] `net/connection.c` — conn lifecycle, partial read/write, EPOLLOUT arm/disarm
+- [x] `server/server.c` — level-triggered epoll loop, cron tick, signalfd shutdown
+- [x] Echo server wired to `main.c`
 
-**Status:** [-]
+**Status:** [x]
+
+Notes: acceptance verified over real TCP (basic echo, request fragmented
+across segments, 200 concurrent clients, connection churn with no fd leak,
+idle with 0% CPU, clean SIGTERM shutdown ASan/LSan-clean). Fixed an EOF bug:
+`on_readable` set a flag on `read()==0` but never closed the conn, so a
+peer-closed (persistently-readable under LT epoll) fd busy-spun the loop at
+100% CPU and leaked until shutdown; now it flushes-then-closes or closes
+immediately. Still open: `SET`/`GET` etc. are Phase 5 (loop still echoes).
+Minor: epoll tags listen/signal via `data.fd` and conns via `data.ptr` (union)
+— works, but tagging everything through `data.ptr` would be cleaner.
 
 ---
 

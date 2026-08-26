@@ -69,12 +69,18 @@ void rkv_conn_on_readable(server_t *srv, conn *c) {
             continue;
         }
 
-        // client closed connection
-        // "do we have any data to send back to the client before closing the connection?"
-        // if yes, set close_after_write to true, so that after sending the data, the connection will be closed
+        // client closed connection (EOF). Under level-triggered epoll a
+        // peer-closed fd stays readable forever, so we MUST act on EOF now:
+        // if there are unsent bytes, flush them then close; otherwise close
+        // immediately. Leaving the conn open would busy-spin the loop and
+        // leak the fd until shutdown.
         if (n == 0) {
-            c->close_after_write = (c->out.len > c->out_sent);
-            break;
+            if (c->out.len > c->out_sent) {
+                c->close_after_write = true;
+                break;
+            }
+            rkv_conn_close(srv, c);
+            return;
         }
 
         // n < 0 : error occurred while reading
