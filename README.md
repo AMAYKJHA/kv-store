@@ -10,10 +10,16 @@ table with key expiry. No clustering, replication, pub/sub, or persistence.
 
 ## Status
 
-Project scaffolding only — no implementation yet. Both binaries build and
-run, but print a placeholder. See [`docs/PLAN.md`](docs/PLAN.md) for the
-phased build roadmap and [`docs/DESIGN.md`](docs/DESIGN.md) for the
-architecture.
+v1 is implemented and working. The server runs an `epoll` event loop,
+speaks RESP2 well enough for the real `redis-cli`, and backs all the
+commands below with an incremental protocol parser, a hash-table store,
+and both lazy and active key expiry. It's covered by unit and real-TCP
+integration tests and a load/throughput harness.
+
+See [`docs/PROGRESS.md`](docs/PROGRESS.md) for what each build phase
+delivered, [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) for throughput
+results, [`docs/DESIGN.md`](docs/DESIGN.md) for the architecture, and
+[`docs/PLAN.md`](docs/PLAN.md) for the original roadmap.
 
 ## Prerequisites
 
@@ -91,11 +97,13 @@ src/
 tests/           one test binary per file (test_*.c)
 docs/DESIGN.md   architecture notes and decisions
 docs/PLAN.md     phased build roadmap
+docs/PROGRESS.md what each build phase delivered
+docs/BENCHMARKS.md  throughput and latency results
 ```
 
-## Target commands (v1)
+## Commands
 
-Once implemented, `rkv` will support:
+`rkv` supports:
 
 - **strings**: `SET`, `GET`, `DEL`, `EXISTS`, `INCR`, `DECR`
 - **expiry**: `EXPIRE`, `TTL`, `PERSIST`
